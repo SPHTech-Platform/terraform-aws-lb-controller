@@ -65,6 +65,11 @@ variable "image_tag" {
   description = "Image tag"
   type        = string
   default     = "v2.15.0"
+
+  validation {
+    condition     = can(regex("^[0-9A-Za-z][0-9A-Za-z._-]*$", var.image_tag)) && !strcontains(var.image_tag, "..")
+    error_message = "image_tag must be a valid tag or ref containing only alphanumeric characters, '.', '_', or '-', without '..'."
+  }
 }
 
 variable "name_override" {
