@@ -110,11 +110,11 @@ resource "helm_release" "release" {
   max_history = var.max_history
   timeout     = var.chart_timeout
 
-  skip_crds = true # CRDs are managed by kubectl_manifest.crd
+  skip_crds = true # CRDs are managed by kubectl_manifest.crds
 
   values = [
     templatefile("${path.module}/templates/values.yaml", local.values),
   ]
 
-  depends_on = [kubectl_manifest.crd]
+  depends_on = [kubectl_manifest.crds]
 }

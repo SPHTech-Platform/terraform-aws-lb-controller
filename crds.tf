@@ -3,6 +3,8 @@ locals {
     "https://cdn.jsdelivr.net/gh/kubernetes-sigs/aws-load-balancer-controller@${var.image_tag}/helm/aws-load-balancer-controller/crds/crds.yaml",
     "https://cdn.jsdelivr.net/gh/kubernetes-sigs/aws-load-balancer-controller@${var.image_tag}/helm/aws-load-balancer-controller/crds/gateway-crds.yaml",
   ]
+
+  crd_manifests = merge([for _, doc in data.kubectl_file_documents.crds : doc.manifests]...)
 }
 
 data "http" "crds" {
@@ -17,26 +19,43 @@ data "http" "crds" {
   }
 }
 
-resource "kubectl_manifest" "crd" {
+data "kubectl_file_documents" "crds" {
   for_each = toset(local.crds_urls)
-
-  yaml_body = data.http.crds[each.value].response_body
-
-  force_new         = false
-  server_side_apply = false
-  force_conflicts   = false
-  apply_only        = false
+  content  = data.http.crds[each.value].response_body
 }
 
-# Retain moved/removed blocks until all consumer workspaces have applied this release
-# so brownfield upgrades from v2.0.x never destroy live ALB Controller CRDs.
-moved {
+resource "kubectl_manifest" "crds" {
+  for_each = local.crd_manifests
+
+  yaml_body = each.value
+
+  force_new         = false
+  server_side_apply = true
+  force_conflicts   = true
+  apply_only        = true
+}
+
+# Retain removed blocks until all consumer workspaces have applied this release
+# so brownfield upgrades from v2.0.x and 2.1.0-rc.1 detach legacy URL-keyed state
+# without destroying live ALB Controller CRDs.
+removed {
   from = module.crds.kubectl_manifest.crd
-  to   = kubectl_manifest.crd
+
+  lifecycle {
+    destroy = false
+  }
 }
 
 removed {
   from = module.crds.null_resource.status_check
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = kubectl_manifest.crd
 
   lifecycle {
     destroy = false
