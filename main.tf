@@ -100,16 +100,6 @@ locals {
   }
 }
 
-module "crds" {
-  source  = "rpadovani/helm-crds/kubectl"
-  version = ">= 1.0"
-
-  crds_urls = [
-    "https://cdn.jsdelivr.net/gh/kubernetes-sigs/aws-load-balancer-controller@${var.image_tag}/helm/aws-load-balancer-controller/crds/crds.yaml",
-    "https://cdn.jsdelivr.net/gh/kubernetes-sigs/aws-load-balancer-controller@${var.image_tag}/helm/aws-load-balancer-controller/crds/gateway-crds.yaml",
-  ]
-}
-
 resource "helm_release" "release" {
   name       = var.release_name
   chart      = var.chart_name
@@ -120,11 +110,11 @@ resource "helm_release" "release" {
   max_history = var.max_history
   timeout     = var.chart_timeout
 
-  skip_crds = true # CRDs are manages by module.crds
+  skip_crds = true # CRDs are managed by kubectl_manifest.crds
 
   values = [
     templatefile("${path.module}/templates/values.yaml", local.values),
   ]
 
-  depends_on = [module.crds]
+  depends_on = [kubectl_manifest.crds]
 }
